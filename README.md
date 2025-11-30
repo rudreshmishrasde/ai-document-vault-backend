@@ -1,6 +1,6 @@
 # AI Document Vault (Backend)
 
-A simple, local-first backend for managing documents with AI-powered summaries and Markdown conversion. Built with Node.js, Express, SQLite, and Google Gemini.
+A local-first backend for managing documents with folder organization, AI-powered summaries, and Markdown conversion. Built with Node.js, Express, SQLite, and Google Gemini.
 
 ## Setup & Run
 
@@ -35,32 +35,41 @@ npm start
 ```
 Server runs at `http://localhost:4000`.
 
-### 5. API Endpoints
-- `GET /api/documents` - List all documents
-- `POST /api/documents/upload` - Upload file(s) (processes with AI)
-- `GET /api/documents/:id` - Get document details (summary + markdown)
-- `GET /api/documents/:id/file` - Download/View original file
-- `DELETE /api/documents/:id` - Delete document
+---
+
+## API Endpoints
+
+### 📁 Folder Management
+*   `GET /api/folders` - List all folders.
+*   `POST /api/folders` - Create a new folder.
+    *   Body: `{ "name": "New Folder Name" }`
+*   `DELETE /api/folders/:id` - Delete a folder and all its contents.
+*   `GET /api/folders/:id/documents` - List files inside a specific folder.
+*   `POST /api/folders/:id/upload` - Upload files to a specific folder.
+
+### 📄 Document Management (Root & General)
+*   `GET /api/documents` - List root-level documents (files not in any folder).
+*   `POST /api/documents/upload` - Upload files to the root level.
+*   `GET /api/documents/:id` - Get document details (summary + markdown).
+*   `GET /api/documents/:id/file` - Download/View original file.
+*   `DELETE /api/documents/:id` - Delete document (returns updated list for its location).
 
 ---
 
 ## Architecture & Design Choices
 
 ### 1. Tech Stack
-- **Express.js**: Lightweight, unopinionated framework for fast API development.
-- **SQLite (`better-sqlite3`)**: Serverless, zero-config database ideal for local prototypes. Fast and synchronous.
-- **Google Gemini**: Cost-effective, high-performance LLM for summarization and formatting.
-- **Multer**: Robust middleware for handling multipart/form-data (file uploads).
+- **Express.js**: Lightweight framework for fast API development.
+- **SQLite (`better-sqlite3`)**: Serverless, local database.
+- **Google Gemini**: AI model for text summarization.
+- **Multer**: Handling multipart file uploads.
 
-### 2. Key Design Decisions
-- **Local Storage**: Files are stored on the local filesystem (`storage/uploads/`) rather than cloud storage (S3) to keep the prototype self-contained and easy to run without external infrastructure dependencies.
-- **On-Upload Processing**: AI processing happens immediately upon upload. While this increases upload latency, it ensures summaries are available instantly for the user. For production, this would move to a background queue.
-- **PDF Text Extraction**: Uses `pdf-parse` to extract raw text from PDFs before sending to Gemini, ensuring the model receives actual content rather than binary data.
-- **Single-File Database**: SQLite simplifies data persistence (no Docker/Postgres setup required). The database file lives in `storage/documents.db`.
+### 2. Folder Structure Design
+- **Logical Folders**: Folders are virtual entities stored in the `folders` table.
+- **Physical Storage**: All uploaded files are stored physically in `storage/uploads/{unique_batch_id}/` to prevent filename collisions. The database maps these physical paths to the logical user folders.
+- **Root vs. Nested**: Documents with `folder_id = NULL` are considered "Root" files.
 
-### 3. Data Flow
-1. **Upload**: User uploads file → Multer saves to disk.
-2. **Extract**: Backend detects file type (PDF/Text) → Extracts raw text.
-3. **Enrich**: Raw text sent to Gemini → Returns Summary & Markdown.
-4. **Persist**: File path + AI metadata saved to SQLite.
-5. **Serve**: Frontend retrieves structured JSON or streams binary file content.
+### 3. AI Processing
+- **PDF Parsing**: Uses `pdf-parse` to extract raw text from uploaded PDFs.
+- **Summarization**: Extracted text is sent to Gemini to generate a comprehensive summary and Markdown formatted version.
+- **Storage**: The AI output is stored in the database alongside file metadata, available instantly upon retrieval.
