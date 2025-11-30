@@ -4,6 +4,7 @@ import path from "path";
 import { fileURLToPath } from "url";
 import { config } from "./config.js";
 import documentsRouter from "./routes/documents.js";
+import foldersRouter from "./routes/folders.js";
 
 const app = express();
 
@@ -15,6 +16,7 @@ app.get("/health", (req, res) => {
 });
 
 app.use("/api/documents", documentsRouter);
+app.use("/api/folders", foldersRouter);
 
 // Optional: serve uploaded files statically under /files
 app.use(

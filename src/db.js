@@ -13,20 +13,65 @@ export function getDb() {
 
 function initializeSchema(db) {
   db.exec(`
+    CREATE TABLE IF NOT EXISTS folders (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS documents (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
+      folder_id INTEGER,
       original_filename TEXT NOT NULL,
       stored_path TEXT NOT NULL,
       mime_type TEXT,
       size_bytes INTEGER,
       summary TEXT,
       markdown TEXT,
-      created_at TEXT NOT NULL
+      created_at TEXT NOT NULL,
+      FOREIGN KEY(folder_id) REFERENCES folders(id) ON DELETE CASCADE
     );
   `);
 }
 
+// --- Folder Operations ---
+
+export function createFolder(name) {
+  const db = getDb();
+  const stmt = db.prepare(`
+    INSERT INTO folders (name, created_at)
+    VALUES (@name, @createdAt)
+  `);
+  const createdAt = new Date().toISOString();
+  const info = stmt.run({ name, createdAt });
+  return getFolderById(info.lastInsertRowid);
+}
+
+export function listFolders() {
+  const db = getDb();
+  const stmt = db.prepare(`
+    SELECT * FROM folders ORDER BY created_at DESC
+  `);
+  return stmt.all();
+}
+
+export function getFolderById(id) {
+  const db = getDb();
+  const stmt = db.prepare(`SELECT * FROM folders WHERE id = ?`);
+  return stmt.get(id);
+}
+
+export function deleteFolderById(id) {
+  const db = getDb();
+  const stmt = db.prepare(`DELETE FROM folders WHERE id = ?`);
+  const result = stmt.run(id);
+  return result.changes > 0;
+}
+
+// --- Document Operations ---
+
 export function createDocument({
+  folderId,
   originalFilename,
   storedPath,
   mimeType,
@@ -37,12 +82,13 @@ export function createDocument({
   const db = getDb();
   const stmt = db.prepare(`
     INSERT INTO documents
-      (original_filename, stored_path, mime_type, size_bytes, summary, markdown, created_at)
+      (folder_id, original_filename, stored_path, mime_type, size_bytes, summary, markdown, created_at)
     VALUES
-      (@originalFilename, @storedPath, @mimeType, @sizeBytes, @summary, @markdown, @createdAt)
+      (@folderId, @originalFilename, @storedPath, @mimeType, @sizeBytes, @summary, @markdown, @createdAt)
   `);
   const createdAt = new Date().toISOString();
   const info = stmt.run({
+    folderId: folderId || null,
     originalFilename,
     storedPath,
     mimeType,
@@ -54,14 +100,25 @@ export function createDocument({
   return getDocumentById(info.lastInsertRowid);
 }
 
-export function listDocuments() {
+export function listDocuments(folderId = undefined) {
   const db = getDb();
-  const stmt = db.prepare(`
-    SELECT id, original_filename, created_at, summary
+  let sql = `
+    SELECT id, folder_id, original_filename, created_at, summary
     FROM documents
-    ORDER BY created_at DESC
-  `);
-  return stmt.all();
+  `;
+  
+  if (folderId !== undefined) {
+    if (folderId === null) {
+       sql += ` WHERE folder_id IS NULL`;
+    } else {
+       sql += ` WHERE folder_id = ?`;
+    }
+  }
+  
+  sql += ` ORDER BY created_at DESC`;
+  
+  const stmt = db.prepare(sql);
+  return (folderId !== undefined && folderId !== null) ? stmt.all(folderId) : stmt.all();
 }
 
 export function getDocumentById(id) {
@@ -92,5 +149,3 @@ export function getAllStoredPaths() {
   `);
   return stmt.all().map((row) => row.stored_path);
 }
-
-
