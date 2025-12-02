@@ -22,7 +22,7 @@ Create a `.env` file in the root directory:
 ```bash
 PORT=4000
 GOOGLE_GEMINI_API_KEY=your_gemini_api_key_here
-GEMINI_MODEL=gemini-1.5-flash-latest
+GEMINI_MODEL=gemini-2.0-flash-lite
 ```
 
 ### 4. Start Server
